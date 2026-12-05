@@ -1,0 +1,27 @@
+{
+  "name": "personal-context-os",
+  "version": "0.1.0",
+  "description": "A zero-dependency, plain-Markdown Personal Context Operating System and universal Agent Skills pack.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "bin": {
+    "pcos": "./bin/pcos.mjs"
+  },
+  "scripts": {
+    "test": "node --test tests/cli.test.mjs",
+    "audit:demo": "node bin/pcos.mjs audit examples/demo-vault",
+    "bundle:demo": "node bin/pcos.mjs bundle examples/demo-vault --out dist/demo-bundle"
+  },
+  "keywords": [
+    "personal-knowledge-base",
+    "markdown",
+    "obsidian",
+    "agent-skills",
+    "ai-context",
+    "notebooklm",
+    "cli"
+  ]
+}
