@@ -88,6 +88,31 @@ node bin/pcos.mjs bundle ./examples/demo-vault --out ./dist/bundle --max-kb 500
 
 Produces clean `vault-bundle-part-1.md`, `vault-bundle-part-2.md`, ... with table of contents, explicit file-path separators, and verified UTF-8 integrity.
 
+### 4. Derive a disposable SQLite FTS5 index & search (`v0.2`, Node >= 22.5)
+
+Keep **plain Markdown as your Single Source of Truth**, and derive a fast, git-ignored SQLite index whenever you want instant search—using Node's built-in `node:sqlite` (zero external dependencies):
+
+```bash
+# Build disposable index at <vault>/.pcos/index.sqlite (auto git-ignored)
+node bin/pcos.mjs index ./examples/demo-vault
+
+# Instant search (English FTS5 BM25 ranking + CJK/emoji UTF-8 matching)
+node bin/pcos.mjs search ./examples/demo-vault "aluminum"
+node bin/pcos.mjs search ./examples/demo-vault "橄榄绿"
+```
+
+Delete `.pcos/index.sqlite` anytime and rebuild in milliseconds—your raw Markdown is never locked in a database.
+
+### 5. Link one Personal Context Vault across multiple code projects (`v0.2`)
+
+Keep your personal vault separate from code repos, and mount it into any project with one command:
+
+```bash
+node bin/pcos.mjs link ./my-app --vault ./my-vault
+```
+
+Installs `.agents/skills/` plus a read-only bridge (`.agents/PERSONAL_CONTEXT.md` & `.agents/pcos-vault.json`) so Antigravity, Claude Code, Cursor, and Codex share the same preferences and decision history across all your projects while enforcing `00-inbox/` write safety.
+
 ---
 
 ## Universal Agent Skills (`.agents/skills/`)
@@ -108,7 +133,7 @@ Drop `.agents/skills/` into your workspace or agent config directory (compatible
 personal-context-os/
 ├── bin/pcos.mjs                 # Zero-dependency CLI entry point
 ├── src/
-│   ├── commands/                # init.mjs, audit.mjs, bundle.mjs
+│   ├── commands/                # init.mjs, audit.mjs, bundle.mjs, index-search.mjs, link.mjs
 │   └── utils/                   # fs-helpers.mjs, privacy-patterns.mjs
 ├── templates/                   # AI_CONSTITUTION, MANIFEST, ONBOARDING, note templates
 ├── .agents/skills/              # Universal Agent Skills (SKILL.md)

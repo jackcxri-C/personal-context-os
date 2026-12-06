@@ -88,6 +88,31 @@ node bin/pcos.mjs bundle ./examples/demo-vault --out ./dist/bundle --max-kb 500
 
 自动生成带目录索引与文件路径分隔符的 `vault-bundle-part-1.md` 等分卷，并在终端输出文件数、体积、分卷数与 UTF-8 完整性校验结果。
 
+### 4. 派生可随时重建的 SQLite FTS5 全文索引与搜索（`v0.2`，需 Node >= 22.5）
+
+坚持**纯 Markdown 做唯一真相源（Single Source of Truth）**，需要高速检索时，直接用 Node 内置的 `node:sqlite` 零依赖派生一份本地索引（`.pcos/index.sqlite`，自动写入 `.gitignore`）：
+
+```bash
+# 从纯 Markdown 一键派生本地 SQLite 全文索引
+node bin/pcos.mjs index ./examples/demo-vault
+
+# 毫秒级搜索（英文走 FTS5 BM25 排序，中文/Emoji 自动走 UTF-8 精准匹配）
+node bin/pcos.mjs search ./examples/demo-vault "aluminum"
+node bin/pcos.mjs search ./examples/demo-vault "橄榄绿"
+```
+
+索引文件坏了随时删掉重新 `pcos index`，既享受数据库级搜索速度，又绝不被数据库绑架原始记忆。
+
+### 5. 一行命令把个人记忆挂载到任意新工程（`v0.2`）
+
+把个人库独立放在本地目录，不和业务代码混在一起；在任何新工程里执行：
+
+```bash
+node bin/pcos.mjs link ./my-app --vault ./my-vault
+```
+
+自动将 `.agents/skills/` 与跨工程只读桥接文件（`.agents/PERSONAL_CONTEXT.md` 和 `.agents/pcos-vault.json`）装入目标工程，让 Antigravity / Claude Code / Cursor / Codex 在不同项目间安全共享同一份个人偏好与决策背景。
+
 ---
 
 ## 通用 Agent 技能包（`.agents/skills/`）
@@ -108,7 +133,7 @@ node bin/pcos.mjs bundle ./examples/demo-vault --out ./dist/bundle --max-kb 500
 personal-context-os/
 ├── bin/pcos.mjs                 # 零依赖 CLI 入口
 ├── src/
-│   ├── commands/                # init.mjs, audit.mjs, bundle.mjs
+│   ├── commands/                # init.mjs, audit.mjs, bundle.mjs, index-search.mjs, link.mjs
 │   └── utils/                   # fs-helpers.mjs, privacy-patterns.mjs
 ├── templates/                   # AI 宪法、说明书、交接协议与笔记模板
 ├── .agents/skills/              # 通用 Agent 技能包（SKILL.md）

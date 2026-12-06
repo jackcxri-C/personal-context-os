@@ -29,6 +29,9 @@ test('CLI --help prints available commands', () => {
   assert.match(res.stdout, /init <target-dir>/);
   assert.match(res.stdout, /audit <vault-dir>/);
   assert.match(res.stdout, /bundle <vault-dir>/);
+  assert.match(res.stdout, /index <vault-dir>/);
+  assert.match(res.stdout, /search <vault-dir> <query>/);
+  assert.match(res.stdout, /link <project-dir> --vault <vault-dir>/);
 });
 
 test('init creates minimal English vault and refuses overwrite without --force', () => {
@@ -157,6 +160,87 @@ test('bundle merges demo-vault into valid UTF-8 output preserving CJK and emoji'
     assert.equal(splitRes.status, 0, splitRes.stderr);
     const generated = fs.readdirSync(splitDir).filter((f) => f.startsWith('vault-bundle-part-'));
     assert.ok(generated.length >= 2, `Expected >=2 volumes, got ${generated.length}`);
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
+});
+
+test('index and search derive disposable SQLite FTS5 index supporting English, CJK, and emoji', () => {
+  const tmpRoot = makeTempDir('pcos-index-search-');
+  const vaultCopy = path.join(tmpRoot, 'vault');
+  try {
+    fs.cpSync(DEMO_VAULT, vaultCopy, { recursive: true });
+
+    const idxRes = runCli(['index', vaultCopy]);
+    assert.equal(idxRes.status, 0, idxRes.stdout + idxRes.stderr);
+    assert.match(idxRes.stdout, /PCOS Derived SQLite Index Complete/);
+    assert.equal(fs.existsSync(path.join(vaultCopy, '.pcos', 'index.sqlite')), true);
+    assert.equal(fs.existsSync(path.join(vaultCopy, '.pcos', '.gitignore')), true);
+
+    // Ensure audit still passes cleanly when .pcos/ exists
+    const auditRes = runCli(['audit', vaultCopy]);
+    assert.equal(auditRes.status, 0, auditRes.stdout);
+
+    // English FTS5 search
+    const enRes = runCli(['search', vaultCopy, 'aluminum']);
+    assert.equal(enRes.status, 0, enRes.stdout + enRes.stderr);
+    assert.match(enRes.stdout, /mode=fts5/);
+    assert.match(enRes.stdout, /03-decisions\/2026-02-05-switch-to-anodized-aluminum\.md/);
+
+    // CJK UTF-8 search
+    const zhRes = runCli(['search', vaultCopy, '橄榄绿']);
+    assert.equal(zhRes.status, 0, zhRes.stdout + zhRes.stderr);
+    assert.match(zhRes.stdout, /02-projects\/2026-02-18-luma-desk-lamp-v2\.md/);
+
+    // Delete disposable index and verify search auto-rebuilds cleanly
+    fs.rmSync(path.join(vaultCopy, '.pcos'), { recursive: true, force: true });
+    const emojiRes = runCli(['search', vaultCopy, '🔦']);
+    assert.equal(emojiRes.status, 0, emojiRes.stdout + emojiRes.stderr);
+    assert.match(emojiRes.stdout, /Derived SQLite index was built automatically/);
+    assert.match(emojiRes.stdout, /02-projects\/2026-02-18-luma-desk-lamp-v2\.md/);
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
+});
+
+test('link installs universal skills and vault bridge into another project safely', () => {
+  const tmpRoot = makeTempDir('pcos-link-');
+  const projectDir = path.join(tmpRoot, 'sample-app');
+  fs.mkdirSync(projectDir, { recursive: true });
+  try {
+    const res = runCli(['link', projectDir, '--vault', DEMO_VAULT]);
+    assert.equal(res.status, 0, res.stdout + res.stderr);
+    assert.match(res.stdout, /PCOS Cross-Project Link Complete/);
+
+    const configPath = path.join(projectDir, '.agents', 'pcos-vault.json');
+    const bridgePath = path.join(projectDir, '.agents', 'PERSONAL_CONTEXT.md');
+    assert.equal(fs.existsSync(configPath), true);
+    assert.equal(fs.existsSync(bridgePath), true);
+    assert.equal(
+      fs.existsSync(path.join(projectDir, '.agents', 'skills', 'context-onboarding', 'SKILL.md')),
+      true
+    );
+    assert.equal(
+      fs.existsSync(path.join(projectDir, '.agents', 'skills', 'conversation-distiller', 'SKILL.md')),
+      true
+    );
+    assert.equal(
+      fs.existsSync(path.join(projectDir, '.agents', 'skills', 'vault-privacy-guard', 'SKILL.md')),
+      true
+    );
+
+    const cfg = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+    assert.equal(cfg.vaultPath, DEMO_VAULT);
+    assert.equal(cfg.writeBoundary, '00-inbox/');
+
+    // Refuses overwrite without --force
+    const second = runCli(['link', projectDir, '--vault', DEMO_VAULT]);
+    assert.notEqual(second.status, 0);
+    assert.match(second.stderr, /already linked/);
+
+    // Succeeds with --force
+    const forced = runCli(['link', projectDir, '--vault', DEMO_VAULT, '--force']);
+    assert.equal(forced.status, 0, forced.stderr);
   } finally {
     fs.rmSync(tmpRoot, { recursive: true, force: true });
   }

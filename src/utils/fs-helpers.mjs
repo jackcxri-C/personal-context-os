@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const DEFAULT_EXCLUDED_DIRS = new Set(['.git', 'node_modules', 'dist']);
+const DEFAULT_EXCLUDED_DIRS = new Set(['.git', 'node_modules', 'dist', '.pcos']);
 
 /**
  * Convert a filesystem path to forward-slash POSIX format for consistent display.
